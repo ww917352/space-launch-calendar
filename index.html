@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Space Launch Calendar</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0e1a;
+      --surface: #111827;
+      --surface2: #1a2235;
+      --border: #1e2d4a;
+      --accent: #3b82f6;
+      --accent2: #6366f1;
+      --green: #10b981;
+      --yellow: #f59e0b;
+      --red: #ef4444;
+      --text: #e2e8f0;
+      --muted: #64748b;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    /* stars */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        radial-gradient(1px 1px at 10% 15%, #ffffff44 0%, transparent 100%),
+        radial-gradient(1px 1px at 25% 40%, #ffffff33 0%, transparent 100%),
+        radial-gradient(1px 1px at 40% 8%,  #ffffff55 0%, transparent 100%),
+        radial-gradient(1px 1px at 60% 28%, #ffffff33 0%, transparent 100%),
+        radial-gradient(1px 1px at 75% 55%, #ffffff44 0%, transparent 100%),
+        radial-gradient(1px 1px at 85% 12%, #ffffff55 0%, transparent 100%),
+        radial-gradient(1px 1px at 92% 70%, #ffffff33 0%, transparent 100%),
+        radial-gradient(2px 2px at 5%  80%, #ffffff22 0%, transparent 100%),
+        radial-gradient(2px 2px at 50% 90%, #ffffff22 0%, transparent 100%),
+        radial-gradient(2px 2px at 70% 3%,  #ffffff22 0%, transparent 100%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 40px 20px 80px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 48px;
+    }
+
+    .header-icon {
+      font-size: 48px;
+      display: block;
+      margin-bottom: 12px;
+      filter: drop-shadow(0 0 20px #3b82f688);
+    }
+
+    h1 {
+      font-size: 2.2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #60a5fa, #a78bfa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: -0.5px;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      margin-top: 8px;
+      font-size: 0.95rem;
+    }
+
+    .date-range {
+      display: inline-block;
+      margin-top: 12px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 4px 16px;
+      font-size: 0.85rem;
+      color: var(--accent);
+    }
+
+    /* filters */
+    .filters {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 28px;
+      align-items: center;
+    }
+
+    .filter-label {
+      color: var(--muted);
+      font-size: 0.85rem;
+      white-space: nowrap;
+    }
+
+    .filter-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 20px;
+      padding: 6px 14px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .filter-btn:hover { border-color: var(--accent); color: var(--text); }
+    .filter-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    /* stats bar */
+    .stats {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+    }
+
+    .stat-chip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 16px;
+      font-size: 0.85rem;
+      flex: 1;
+      min-width: 120px;
+      text-align: center;
+    }
+
+    .stat-chip .num {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--accent);
+      display: block;
+      line-height: 1;
+    }
+
+    .stat-chip .label {
+      color: var(--muted);
+      font-size: 0.75rem;
+      margin-top: 2px;
+    }
+
+    /* loading / error */
+    .state-box {
+      text-align: center;
+      padding: 80px 20px;
+      color: var(--muted);
+    }
+
+    .spinner {
+      width: 40px;
+      height: 40px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 16px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* cards */
+    .launches-list { display: flex; flex-direction: column; gap: 16px; }
+
+    .launch-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      transition: border-color 0.2s, transform 0.2s;
+      cursor: pointer;
+    }
+
+    .launch-card:hover {
+      border-color: var(--accent2);
+      transform: translateY(-2px);
+    }
+
+    .launch-card.expanded .card-body { display: flex; }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 16px 20px;
+    }
+
+    .date-badge {
+      flex-shrink: 0;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      text-align: center;
+      padding: 6px 12px;
+      min-width: 64px;
+    }
+
+    .date-badge .month {
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--accent);
+    }
+
+    .date-badge .day {
+      font-size: 1.6rem;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--text);
+    }
+
+    .date-badge .time {
+      font-size: 0.65rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .mission-info { flex: 1; min-width: 0; }
+
+    .mission-name {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mission-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .tag {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 12px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .tag.rocket { border-color: #3b82f644; color: #93c5fd; }
+    .tag.site   { border-color: #6366f144; color: #a5b4fc; }
+    .tag.agency { border-color: #10b98144; color: #6ee7b7; }
+
+    .countdown {
+      flex-shrink: 0;
+      text-align: right;
+      font-size: 0.8rem;
+    }
+
+    .countdown .days {
+      font-size: 1.1rem;
+      font-weight: 700;
+      display: block;
+    }
+
+    .countdown.soon .days { color: var(--yellow); }
+    .countdown.imminent .days { color: var(--red); animation: pulse 1s ease-in-out infinite; }
+    .countdown.past .days { color: var(--muted); }
+    .countdown .days-label { color: var(--muted); font-size: 0.7rem; }
+
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 4px;
+    }
+
+    .status-dot.go      { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .status-dot.tbd     { background: var(--yellow); }
+    .status-dot.hold    { background: var(--red); }
+    .status-dot.unknown { background: var(--muted); }
+
+    /* expanded body */
+    .card-body {
+      display: none;
+      border-top: 1px solid var(--border);
+      padding: 16px 20px;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .card-body .description {
+      flex: 1;
+      min-width: 200px;
+      font-size: 0.88rem;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .card-body .links {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .card-body a {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: var(--accent);
+      text-decoration: none;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      transition: border-color 0.15s;
+    }
+
+    .card-body a:hover { border-color: var(--accent); }
+
+    .image-thumb {
+      width: 100%;
+      height: 120px;
+      object-fit: cover;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      background: var(--surface2);
+    }
+
+    .empty {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    footer {
+      text-align: center;
+      margin-top: 60px;
+      color: var(--muted);
+      font-size: 0.78rem;
+      line-height: 2;
+    }
+
+    footer a { color: var(--accent); text-decoration: none; }
+
+    @media (max-width: 600px) {
+      h1 { font-size: 1.6rem; }
+      .card-header { flex-wrap: wrap; gap: 12px; }
+      .countdown { flex-basis: 100%; text-align: left; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <span class="header-icon">🚀</span>
+      <h1>Space Launch Calendar</h1>
+      <p class="subtitle">All orbital and suborbital launches for the next 30 days</p>
+      <span class="date-range" id="dateRange"></span>
+    </header>
+
+    <div class="stats" id="stats" style="display:none">
+      <div class="stat-chip"><span class="num" id="statTotal">0</span><span class="label">Total launches</span></div>
+      <div class="stat-chip"><span class="num" id="statConfirmed">0</span><span class="label">Confirmed (GO)</span></div>
+      <div class="stat-chip"><span class="num" id="statTBD">0</span><span class="label">TBD / Hold</span></div>
+      <div class="stat-chip"><span class="num" id="statNext">—</span><span class="label">Days to next</span></div>
+    </div>
+
+    <div class="filters" id="filters" style="display:none">
+      <span class="filter-label">Filter:</span>
+      <button class="filter-btn active" data-filter="all">All</button>
+      <button class="filter-btn" data-filter="nasa">NASA</button>
+      <button class="filter-btn" data-filter="spacex">SpaceX</button>
+      <button class="filter-btn" data-filter="ula">ULA</button>
+      <button class="filter-btn" data-filter="esa">ESA</button>
+    </div>
+
+    <div id="main">
+      <div class="state-box">
+        <div class="spinner"></div>
+        <p>Loading upcoming launches…</p>
+      </div>
+    </div>
+
+    <footer>
+      Data sourced from <a href="https://thespacedevs.com/llapi" target="_blank">Launch Library 2</a> (The Space Devs) and
+      <a href="https://www.nasa.gov/event-type/launch-schedule/" target="_blank">NASA Launch Schedule</a><br>
+      Updates automatically · Times shown in your local timezone
+    </footer>
+  </div>
+
+  <script>
+    const API = "https://ll.thespacedevs.com/2.0.0/launch/upcoming/?limit=50&mode=detailed";
+
+    // date helpers
+    const now = new Date();
+    const oneMonthOut = new Date(now);
+    oneMonthOut.setDate(oneMonthOut.getDate() + 30);
+
+    function fmtDateRange() {
+      const opts = { month: "long", day: "numeric" };
+      return `${now.toLocaleDateString(undefined, opts)} – ${oneMonthOut.toLocaleDateString(undefined, opts)}, ${oneMonthOut.getFullYear()}`;
+    }
+
+    function daysUntil(dateStr) {
+      const d = new Date(dateStr);
+      return Math.round((d - now) / 86400000);
+    }
+
+    function fmtTime(dateStr, isNET) {
+      if (isNET) return "NET";
+      const d = new Date(dateStr);
+      return d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function fmtMonth(dateStr) {
+      return new Date(dateStr).toLocaleDateString(undefined, { month: "short" });
+    }
+
+    function fmtDay(dateStr) {
+      return new Date(dateStr).getDate();
+    }
+
+    function statusInfo(status) {
+      const s = (status?.abbrev || "").toUpperCase();
+      if (s === "GO") return { cls: "go", label: "GO" };
+      if (s === "HOLD") return { cls: "hold", label: "HOLD" };
+      if (s === "TBD" || s === "TBC") return { cls: "tbd", label: s };
+      return { cls: "unknown", label: status?.name || "Unknown" };
+    }
+
+    let allLaunches = [];
+    let activeFilter = "all";
+
+    function matchesFilter(l) {
+      if (activeFilter === "all") return true;
+      const search = [
+        l.launch_service_provider?.name,
+        l.rocket?.configuration?.name,
+        l.mission?.agencies?.map(a => a.name).join(" "),
+        l.name,
+      ].join(" ").toLowerCase();
+      return search.includes(activeFilter);
+    }
+
+    function renderLaunches(launches) {
+      const filtered = launches.filter(matchesFilter);
+      const main = document.getElementById("main");
+
+      if (filtered.length === 0) {
+        main.innerHTML = `<div class="empty">No launches found for this filter.</div>`;
+        return;
+      }
+
+      main.innerHTML = `<div class="launches-list" id="list"></div>`;
+      const list = document.getElementById("list");
+
+      filtered.forEach((l, idx) => {
+        const days = daysUntil(l.net);
+        const isNET = l.status?.abbrev === "TBD" || l.status?.abbrev === "TBC";
+        const countdownCls = days < 0 ? "past" : days <= 2 ? "imminent" : days <= 7 ? "soon" : "";
+        const countdownText = days < 0 ? "Launched" : days === 0 ? "Today" : `${days}d`;
+        const st = statusInfo(l.status);
+        const site = l.pad?.location?.name || l.pad?.name || "Unknown site";
+        const rocket = l.rocket?.configuration?.full_name || l.rocket?.configuration?.name || "Unknown rocket";
+        const agency = l.launch_service_provider?.abbrev || l.launch_service_provider?.name || "";
+        const desc = l.mission?.description || "No mission description available.";
+        const vidUrl = l.vidURLs?.[0]?.url;
+        const infoUrl = l.infoURLs?.[0]?.url;
+        const img = l.image;
+
+        const card = document.createElement("div");
+        card.className = "launch-card";
+        card.innerHTML = `
+          <div class="card-header">
+            <div class="date-badge">
+              <div class="month">${fmtMonth(l.net)}</div>
+              <div class="day">${fmtDay(l.net)}</div>
+              <div class="time">${fmtTime(l.net, isNET)}</div>
+            </div>
+            <div class="mission-info">
+              <div class="mission-name">${l.name}</div>
+              <div class="mission-meta">
+                <span class="tag agency">
+                  <span class="status-dot ${st.cls}"></span>${st.label} · ${agency}
+                </span>
+                <span class="tag rocket">🚀 ${rocket}</span>
+                <span class="tag site">📍 ${site}</span>
+              </div>
+            </div>
+            <div class="countdown ${countdownCls}">
+              <span class="days">${countdownText}</span>
+              <span class="days-label">${days > 0 ? "to launch" : ""}</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="description">
+              ${img ? `<img class="image-thumb" src="${img}" alt="${l.name}" loading="lazy" onerror="this.style.display='none'">` : ""}
+              ${desc}
+            </div>
+            <div class="links">
+              ${vidUrl ? `<a href="${vidUrl}" target="_blank">▶ Watch livestream</a>` : ""}
+              ${infoUrl ? `<a href="${infoUrl}" target="_blank">ℹ More info</a>` : ""}
+              <a href="https://www.nasa.gov/event-type/launch-schedule/" target="_blank">🌐 NASA Schedule</a>
+            </div>
+          </div>
+        `;
+
+        card.querySelector(".card-header").addEventListener("click", () => {
+          card.classList.toggle("expanded");
+        });
+
+        list.appendChild(card);
+      });
+    }
+
+    function updateStats(launches) {
+      const confirmed = launches.filter(l => l.status?.abbrev === "GO").length;
+      const tbd = launches.filter(l => ["TBD","TBC","HOLD"].includes(l.status?.abbrev)).length;
+      const nextDays = launches
+        .map(l => daysUntil(l.net))
+        .filter(d => d >= 0)
+        .sort((a, b) => a - b)[0];
+
+      document.getElementById("statTotal").textContent = launches.length;
+      document.getElementById("statConfirmed").textContent = confirmed;
+      document.getElementById("statTBD").textContent = tbd;
+      document.getElementById("statNext").textContent = nextDays === undefined ? "—" : nextDays === 0 ? "Today" : `${nextDays}d`;
+
+      document.getElementById("stats").style.display = "flex";
+      document.getElementById("filters").style.display = "flex";
+    }
+
+    const CACHE_KEY = "slc_launches";
+    const CACHE_TTL = 15 * 60 * 1000; // 15 minutes
+
+    function readCache() {
+      try {
+        const raw = localStorage.getItem(CACHE_KEY);
+        if (!raw) return null;
+        const { ts, data } = JSON.parse(raw);
+        return { data, stale: Date.now() - ts > CACHE_TTL };
+      } catch { return null; }
+    }
+
+    function writeCache(data) {
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data })); } catch {}
+    }
+
+    function setRefreshBadge(text, color) {
+      let badge = document.getElementById("refreshBadge");
+      if (!badge) {
+        badge = document.createElement("span");
+        badge.id = "refreshBadge";
+        badge.style.cssText = "font-size:0.72rem;padding:2px 10px;border-radius:12px;background:var(--surface2);border:1px solid var(--border);margin-left:10px;transition:opacity 0.4s";
+        document.getElementById("dateRange").after(badge);
+      }
+      badge.textContent = text;
+      badge.style.color = color || "var(--muted)";
+      badge.style.opacity = "1";
+    }
+
+    function fadeOutBadge() {
+      const badge = document.getElementById("refreshBadge");
+      if (badge) { badge.style.opacity = "0"; }
+    }
+
+    function applyData(data) {
+      allLaunches = data.filter(l => {
+        const d = new Date(l.net);
+        return d >= now && d <= oneMonthOut;
+      });
+      if (allLaunches.length === 0) allLaunches = data.slice(0, 20);
+      updateStats(allLaunches);
+      renderLaunches(allLaunches);
+      document.querySelectorAll(".filter-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          activeFilter = btn.dataset.filter;
+          renderLaunches(allLaunches);
+        });
+      });
+    }
+
+    async function fetchFresh() {
+      const res = await fetch(API);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      const results = json.results || [];
+      writeCache(results);
+      return results;
+    }
+
+    async function load() {
+      document.getElementById("dateRange").textContent = fmtDateRange();
+
+      const cached = readCache();
+
+      if (cached) {
+        // show cached data immediately — no spinner wait
+        applyData(cached.data);
+        if (!cached.stale) {
+          const ago = Math.round((Date.now() - JSON.parse(localStorage.getItem(CACHE_KEY)).ts) / 60000);
+          setRefreshBadge(`Updated ${ago}m ago`, "var(--muted)");
+          return;
+        }
+        // stale cache: show it but refresh silently in background
+        setRefreshBadge("Refreshing…", "var(--accent)");
+        try {
+          const fresh = await fetchFresh();
+          applyData(fresh);
+          setRefreshBadge("Updated just now", "var(--green)");
+          setTimeout(fadeOutBadge, 3000);
+        } catch {
+          setRefreshBadge("Offline — showing cached data", "var(--yellow)");
+        }
+      } else {
+        // first load — show spinner, then render
+        try {
+          const fresh = await fetchFresh();
+          applyData(fresh);
+          setRefreshBadge("Updated just now", "var(--green)");
+          setTimeout(fadeOutBadge, 3000);
+        } catch (err) {
+          document.getElementById("main").innerHTML = `
+            <div class="state-box">
+              <p style="font-size:2rem">⚠️</p>
+              <p style="margin-top:12px; color: var(--red)">Failed to load launch data</p>
+              <p style="margin-top:8px; font-size:0.85rem">${err.message}</p>
+              <p style="margin-top:16px; font-size:0.85rem">
+                Check <a href="https://www.nasa.gov/event-type/launch-schedule/" target="_blank" style="color:var(--accent)">nasa.gov/launch-schedule</a> directly.
+              </p>
+            </div>`;
+        }
+      }
+    }
+
+    load();
+  </script>
+</body>
+</html>
